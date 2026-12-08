@@ -88,6 +88,38 @@
       .map(entry => entry.player);
   }
 
+  // Ordinamento del tabellino basato sul ruolo iniziale:
+  // lo stato attuale del giocatore non sposta la sua posizione.
+  function orderedForFormation(roster) {
+    return (roster || [])
+      .map((player, originalIndex) => {
+        const startingRole =
+          player?.initialRole ||
+          player?.role ||
+          player?.ruolo ||
+          player?.currentRole ||
+          '';
+
+        const role = roleCode({
+          ...player,
+          currentRole: startingRole
+        });
+
+        return {
+          player,
+          originalIndex,
+          role: role === '8' ? '3C' : role
+        };
+      })
+      .sort((a, b) => {
+        const aIndex = ROLE_INDEX.has(a.role) ? ROLE_INDEX.get(a.role) : 999;
+        const bIndex = ROLE_INDEX.has(b.role) ? ROLE_INDEX.get(b.role) : 999;
+
+        return aIndex - bIndex || a.originalIndex - b.originalIndex;
+      })
+      .map(entry => entry.player);
+  }
+
   function titleCase(value) {
     return String(value || '')
       .trim()
@@ -228,10 +260,11 @@
       part(match.setup.away, match.awayPlayers);
   };
 
-  // Tabellino: titolari per ruolo, poi riserve.
+  // Tabellino: titolari e panchina ordinati per ruolo iniziale.
   formationText = function (match, side) {
     const roster = side === 'home' ? match.homePlayers : match.awayPlayers;
-    const starters = orderedByRole(roster).filter(
+    const orderedRoster = orderedForFormation(roster);
+    const starters = orderedRoster.filter(
       player => player.intervals?.some(interval => interval.in === 0)
     );
     const used = new Set(starters.map(player => player.id));
@@ -259,7 +292,7 @@
       parts.push(playerName(player, roster) + substitutions);
     }
 
-    const reserves = orderedByRole(roster).filter(player => !used.has(player.id));
+    const reserves = orderedRoster.filter(player => !used.has(player.id));
 
     if (reserves.length) {
       parts.push('Panchina: ' + reserves.map(player =>
